@@ -84,7 +84,15 @@ async function startBot(device) {
   const { state, saveCreds } = await useMultiFileAuthState(authDir);
   const { version } = await fetchLatestBaileysVersion();
 
-  const sock = makeWASocket({ version, auth: state, printQRInTerminal: false });
+  const sock = makeWASocket({
+    version,
+    auth: state,
+    printQRInTerminal: false,
+    browser: ['FinAri Gateway', 'Chrome', '120.0.0'],
+    connectTimeoutMs: 60000,
+    keepAliveIntervalMs: 10000,
+    retryRequestDelayMs: 2000,
+  });
   bots[deviceId].sock = sock;
 
   sock.ev.on('creds.update', saveCreds);
