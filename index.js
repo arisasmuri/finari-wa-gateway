@@ -3,7 +3,8 @@ const {
   useMultiFileAuthState,
   DisconnectReason,
   fetchLatestBaileysVersion,
-  downloadMediaMessage
+  downloadMediaMessage,
+  Browsers
 } = require('@whiskeysockets/baileys');
 const express = require('express');
 const session = require('express-session');
@@ -84,7 +85,14 @@ async function startBot(device) {
   const { state, saveCreds } = await useMultiFileAuthState(authDir);
   const { version } = await fetchLatestBaileysVersion();
 
-  const sock = makeWASocket({ version, auth: state, printQRInTerminal: false });
+  const sock = makeWASocket({
+    version,
+    auth: state,
+    browser: Browsers.ubuntu('Chrome'),
+    printQRInTerminal: false,
+    connectTimeoutMs: 60000,
+    defaultQueryTimeoutMs: 60000
+  });
   bots[deviceId].sock = sock;
 
   sock.ev.on('creds.update', saveCreds);
@@ -101,18 +109,23 @@ async function startBot(device) {
     if (connection === 'close') {
       bots[deviceId].isConnected = false;
       bots[deviceId].qrCode = null;
-      const shouldReconnect = (lastDisconnect?.error)?.output?.statusCode !== DisconnectReason.loggedOut;
-      console.log(`[${deviceId}] Disconnected. Reconnect: ${shouldReconnect}`);
+      const statusCode = (lastDisconnect?.error)?.output?.statusCode;
+      const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
+      const delayMs = statusCode === DisconnectReason.connectionFailure ? 10000 : 3000;
+
+      console.log(`[${deviceId}] Disconnected (code: ${statusCode}). Reconnect: ${shouldReconnect}`);
 
       if (device.webhook_connect) {
         fetch(device.webhook_connect, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ device: deviceId, status: 'disconnected', time: new Date().toISOString() })
+          body: JSON.stringify({ device: deviceId, status: 'disconnected', code: statusCode, time: new Date().toISOString() })
         }).catch(() => {});
       }
 
-      if (shouldReconnect) setTimeout(() => startBot(getDevices().find(d => d.id === deviceId) || device), 3000);
+      if (shouldReconnect) {
+        setTimeout(() => startBot(getDevices().find(d => d.id === deviceId) || device), delayMs);
+      }
 
     } else if (connection === 'open') {
       bots[deviceId].isConnected = true;
@@ -225,7 +238,6 @@ function requireLogin(req, res, next) {
 function getStats() {
   const logs = getLogs();
   const devices = getDevices();
-  const now = Date.now();
   const today = new Date(); today.setHours(0,0,0,0);
 
   const stats = {
@@ -252,7 +264,6 @@ function getStats() {
 }
 
 function getLayout(title, content, activePage = '') {
-  const devices = getDevices();
   const stats = getStats();
 
   return `<!DOCTYPE html>
@@ -318,7 +329,6 @@ function getLayout(title, content, activePage = '') {
 
     /* CARDS */
     .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
-    .card-sm { padding: 16px; }
     .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
     .card-title { font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.6px; }
     .gap-16 { display: flex; flex-direction: column; gap: 16px; }
