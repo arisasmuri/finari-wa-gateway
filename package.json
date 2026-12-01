@@ -1,7 +1,7 @@
 {
   "name": "finari-wa-gateway",
   "version": "2.0.0",
-  "description": "WhatsApp Multi-Device Gateway for FinAri AI Backend",
+  "description": "WhatsApp Multi-Device Gateway for FinAri AI Backend v2.1",
   "main": "index.js",
   "scripts": {
     "start": "node index.js"
