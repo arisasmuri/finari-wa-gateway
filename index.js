@@ -97,20 +97,6 @@ async function startBot(device) {
   bots[deviceId].sock = sock;
   sock.ev.on('creds.update', saveCreds);
 
-  // Request pairing code jika belum register dan ada nomor HP
-  if (!sock.authState.creds.registered && device.phone_number) {
-    setTimeout(async () => {
-      try {
-        let phone = device.phone_number.replace(/[^0-9]/g, '');
-        if (phone.startsWith('0')) phone = '62' + phone.slice(1);
-        const code = await sock.requestPairingCode(phone);
-        bots[deviceId].pairingCode = code;
-        console.log(`[${deviceId}] Pairing code: ${code}`);
-      } catch (e) {
-        console.error(`[${deviceId}] Pairing code error:`, e.message);
-      }
-    }, 3000);
-  }
 
   sock.ev.on('connection.update', (update) => {
     const { connection, lastDisconnect, qr } = update;
